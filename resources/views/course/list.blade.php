@@ -30,13 +30,15 @@
                     <td>{{ $course->is_active ? 'Yes' : 'No' }}</td>
                     <td>
                         <a href="{{ route('courses.show', $course) }}">View</a>
-                        <a href="{{ route('courses.edit', $course) }}">Edit</a>
+                        @can('manage-course', $course)
+                            <a href="{{ route('courses.edit', $course) }}">Edit</a>
 
-                        <form action="{{ route('courses.destroy', $course) }}" method="POST" style="display:inline">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit">Delete</button>
-                        </form>
+                            <form action="{{ route('courses.destroy', $course) }}" method="POST" style="display:inline">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit">Delete</button>
+                            </form>
+                        @endcan
                     </td>
                 </tr>
             @empty

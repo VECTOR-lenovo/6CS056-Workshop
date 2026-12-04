@@ -26,13 +26,15 @@
                     <td>{{ $student->phone }}</td>
                     <td>
                         <a href="{{ route('students.show', $student) }}">View</a>
-                        <a href="{{ route('students.edit', $student) }}">Edit</a>
+                        @can('manage-student', $student)
+                            <a href="{{ route('students.edit', $student) }}">Edit</a>
 
-                        <form action="{{ route('students.destroy', $student) }}" method="POST" style="display:inline">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit">Delete</button>
-                        </form>
+                            <form action="{{ route('students.destroy', $student) }}" method="POST" style="display:inline">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit">Delete</button>
+                            </form>
+                        @endcan
                     </td>
                 </tr>
             @empty
