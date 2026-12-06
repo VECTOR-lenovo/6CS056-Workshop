@@ -1,63 +1,54 @@
 @extends('layouts.app')
 
-@section('title', 'Create Course')
+@section('title', 'Add Course')
 
 @section('content')
-    <h1>Create Course</h1>
+    <div class="header-row">
+        <h1>Add Course</h1>
+        <a href="{{ route('courses.index') }}" class="btn btn-secondary">Back to Courses</a>
+    </div>
 
-    @include('partials.errors')
+    <div class="card">
+        @include('partials.errors')
 
-    <form action="{{ route('courses.store') }}" method="POST">
-        @csrf
+        <form action="{{ route('courses.store') }}" method="POST">
+            @csrf
 
-        <div>
-            <label for="name">Name</label>
-            <input type="text" id="name" name="name" value="{{ old('name') }}">
-        </div>
-        <br>
+            <div class="form-group">
+                <label for="name">Course Name</label>
+                <input type="text" id="name" name="name" value="{{ old('name') }}" required>
+            </div>
 
-        <div>
-            <label for="description">Description</label>
-            <textarea id="description" name="description">{{ old('description') }}</textarea>
-        </div>
-        <br>
+            <div class="form-group">
+                <label for="description">Description</label>
+                <textarea id="description" name="description" rows="3">{{ old('description') }}</textarea>
+            </div>
 
-        <div>
-            <label for="duration">Duration (weeks)</label>
-            <input type="number" id="duration" name="duration" min="1" value="{{ old('duration') }}">
-        </div>
-        <br>
+            <div class="form-group">
+                <label for="duration">Duration (weeks)</label>
+                <input type="number" id="duration" name="duration" value="{{ old('duration') }}" min="1" required>
+            </div>
 
-        <div>
-            <label for="fee">Fee</label>
-            <input type="number" id="fee" name="fee" step="0.01" min="0" value="{{ old('fee') }}">
-        </div>
-        <br>
+            <div class="form-group">
+                <label for="fee">Fee</label>
+                <input type="number" id="fee" name="fee" value="{{ old('fee') }}" step="0.01" min="0" required>
+            </div>
 
-        <div>
-            <label for="difficulty">Difficulty</label>
-            <select id="difficulty" name="difficulty">
-                @foreach(['Easy', 'Medium', 'Hard'] as $level)
-                    <option value="{{ $level }}" {{ old('difficulty') === $level ? 'selected' : '' }}>
-                        {{ $level }}
-                    </option>
-                @endforeach
-            </select>
-        </div>
-        <br>
+            <div class="form-group">
+                <label for="difficulty">Difficulty</label>
+                <select id="difficulty" name="difficulty" required>
+                    <option value="Easy" {{ old('difficulty') === 'Easy' ? 'selected' : '' }}>Easy</option>
+                    <option value="Medium" {{ old('difficulty', 'Medium') === 'Medium' ? 'selected' : '' }}>Medium</option>
+                    <option value="Hard" {{ old('difficulty') === 'Hard' ? 'selected' : '' }}>Hard</option>
+                </select>
+            </div>
 
-        <div>
-            {{-- unchecked checkboxes are not sent, so the hidden field sends 0 --}}
-            <input type="hidden" name="is_active" value="0">
-            <input type="checkbox" id="is_active" name="is_active" value="1"
-                   {{ old('is_active', true) ? 'checked' : '' }}>
-            <label for="is_active">Course is currently active</label>
-        </div>
-        <br>
+            <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem;">
+                <input type="checkbox" id="is_active" name="is_active" value="1" {{ old('is_active', true) ? 'checked' : '' }} style="width: auto;">
+                <label for="is_active" style="margin: 0; font-weight: 400;">Active</label>
+            </div>
 
-        <button type="submit">Create Course</button>
-    </form>
-
-    <br>
-    <a href="{{ route('courses.index') }}">Back to Courses</a>
+            <button type="submit" class="btn btn-primary">Save Course</button>
+        </form>
+    </div>
 @endsection

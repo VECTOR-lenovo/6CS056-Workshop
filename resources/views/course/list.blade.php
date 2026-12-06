@@ -3,49 +3,61 @@
 @section('title', 'Courses')
 
 @section('content')
-    <h1>Courses</h1>
+    <div class="header-row">
+        <h1>Courses</h1>
+        <a href="{{ route('courses.create') }}" class="btn btn-primary">Add Course</a>
+    </div>
 
-    <a href="{{ route('courses.create') }}">Create Course</a>
-
-    <table border="1" cellpadding="10">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Name</th>
-                <th>Duration (weeks)</th>
-                <th>Fee</th>
-                <th>Difficulty</th>
-                <th>Active</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            @forelse($courses as $course)
-                <tr>
-                    <td>{{ $course->id }}</td>
-                    <td>{{ $course->name }}</td>
-                    <td>{{ $course->duration }}</td>
-                    <td>{{ number_format($course->fee, 2) }}</td>
-                    <td>{{ $course->difficulty }}</td>
-                    <td>{{ $course->is_active ? 'Yes' : 'No' }}</td>
-                    <td>
-                        <a href="{{ route('courses.show', $course) }}">View</a>
-                        @can('manage-course', $course)
-                            <a href="{{ route('courses.edit', $course) }}">Edit</a>
-
-                            <form action="{{ route('courses.destroy', $course) }}" method="POST" style="display:inline">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit">Delete</button>
-                            </form>
+    <div class="card">
+        @if ($courses->isEmpty())
+            <p style="color: #64748b; margin: 0;">No courses found.</p>
+        @else
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Duration</th>
+                        <th>Fee</th>
+                        <th>Difficulty</th>
+                        <th>Status</th>
+                        @can('access-admin')
+                            <th>Owner</th>
                         @endcan
-                    </td>
-                </tr>
-            @empty
-                <tr>
-                    <td colspan="7">No courses found.</td>
-                </tr>
-            @endforelse
-        </tbody>
-    </table>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($courses as $course)
+                        <tr>
+                            <td><a href="{{ route('courses.show', $course) }}">{{ $course->name }}</a></td>
+                            <td>{{ $course->duration }} weeks</td>
+                            <td>${{ number_format($course->fee, 2) }}</td>
+                            <td>{{ $course->difficulty }}</td>
+                            <td>
+                                <span class="badge {{ $course->is_active ? 'badge-active' : 'badge-inactive' }}">
+                                    {{ $course->is_active ? 'Active' : 'Inactive' }}
+                                </span>
+                            </td>
+                            @can('access-admin')
+                                <td>{{ $course->user?->name ?? 'N/A' }}</td>
+                            @endcan
+                            <td>
+                                <div class="actions">
+                                    <a href="{{ route('courses.show', $course) }}" class="btn btn-secondary btn-sm">View</a>
+                                    @can('manage-course', $course)
+                                        <a href="{{ route('courses.edit', $course) }}" class="btn btn-secondary btn-sm">Edit</a>
+                                        <form action="{{ route('courses.destroy', $course) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Delete this course?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                        </form>
+                                    @endcan
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </div>
 @endsection

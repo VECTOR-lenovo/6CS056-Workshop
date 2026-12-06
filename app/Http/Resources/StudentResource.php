@@ -17,6 +17,9 @@ class StudentResource extends JsonResource
             'address' => $this->address,
             'date_of_birth' => $this->date_of_birth?->format('Y-m-d'),
             'age' => $this->age,
+            'user_id' => $this->user_id,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
         ];
     }
 }

@@ -14,9 +14,12 @@ class CourseResource extends JsonResource
             'name' => $this->name,
             'description' => $this->description,
             'duration' => $this->duration,
-            'fee' => (float) $this->fee,
+            'fee' => $this->fee,
             'difficulty' => $this->difficulty,
             'is_active' => $this->is_active,
+            'user_id' => $this->user_id,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
         ];
     }
 }

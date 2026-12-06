@@ -8,39 +8,38 @@ use App\Http\Requests\Student\UpdateStudentRequest;
 use App\Http\Resources\StudentResource;
 use App\Models\Student;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class StudentController extends Controller
 {
-    public function index()
+    public function index(): AnonymousResourceCollection
     {
-        return StudentResource::collection(Student::all());
+        return StudentResource::collection(Student::latest()->get());
     }
 
-    public function store(StoreStudentRequest $request)
+    public function store(StoreStudentRequest $request): StudentResource
     {
         $student = Student::create($request->validated());
 
-        return (new StudentResource($student))
-            ->response()
-            ->setStatusCode(201);
+        return new StudentResource($student);
     }
 
-    public function show(Student $student)
+    public function show(Student $student): StudentResource
     {
         return new StudentResource($student);
     }
 
-    public function update(UpdateStudentRequest $request, Student $student)
+    public function update(UpdateStudentRequest $request, Student $student): StudentResource
     {
         $student->update($request->validated());
 
-        return new StudentResource($student->fresh());
+        return new StudentResource($student);
     }
 
     public function destroy(Student $student): JsonResponse
     {
         $student->delete();
 
-        return response()->json(null, 204);
+        return response()->json(['message' => 'Student deleted successfully.']);
     }
 }

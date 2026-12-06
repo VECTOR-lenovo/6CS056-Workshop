@@ -1,21 +1,28 @@
 @extends('layouts.app')
 
-@section('title', 'Course Details')
+@section('title', $course->name)
 
 @section('content')
-    <h1>Course Details</h1>
+    <div class="header-row">
+        <h1>{{ $course->name }}</h1>
+        <div class="actions">
+            @can('manage-course', $course)
+                <a href="{{ route('courses.edit', $course) }}" class="btn btn-secondary">Edit</a>
+                <form action="{{ route('courses.destroy', $course) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Delete this course?');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            @endcan
+            <a href="{{ route('courses.index') }}" class="btn btn-secondary">Back to Courses</a>
+        </div>
+    </div>
 
-    <p><strong>ID:</strong> {{ $course->id }}</p>
-    <p><strong>Name:</strong> {{ $course->name }}</p>
-    <p><strong>Description:</strong> {{ $course->description }}</p>
-    <p><strong>Duration:</strong> {{ $course->duration }} weeks</p>
-    <p><strong>Fee:</strong> {{ number_format($course->fee, 2) }}</p>
-    <p><strong>Difficulty:</strong> {{ $course->difficulty }}</p>
-    <p><strong>Active:</strong> {{ $course->is_active ? 'Yes' : 'No' }}</p>
-
-    @can('manage-course', $course)
-        <a href="{{ route('courses.edit', $course) }}">Edit Course</a>
-        <br>
-    @endcan
-    <a href="{{ route('courses.index') }}">Back to Courses</a>
+    <div class="card">
+        <p><strong>Description:</strong> {{ $course->description ?: 'N/A' }}</p>
+        <p><strong>Duration:</strong> {{ $course->duration }} weeks</p>
+        <p><strong>Fee:</strong> ${{ number_format($course->fee, 2) }}</p>
+        <p><strong>Difficulty:</strong> {{ $course->difficulty }}</p>
+        <p><strong>Status:</strong> {{ $course->is_active ? 'Active' : 'Inactive' }}</p>
+    </div>
 @endsection
