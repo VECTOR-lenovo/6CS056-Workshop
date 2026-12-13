@@ -9,55 +9,64 @@
     </div>
 
     <div class="card">
-        @if ($courses->isEmpty())
-            <p style="color: #64748b; margin: 0;">No courses found.</p>
-        @else
-            <table>
-                <thead>
+        <x-searchbar id="search" placeholder="Search courses..." />
+
+        <table id="courses-table" data-is-admin="{{ auth()->user()->isAdmin() ? '1' : '0' }}">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Duration</th>
+                    <th>Fee</th>
+                    <th>Difficulty</th>
+                    <th>Status</th>
+                    @can('access-admin')
+                        <th>Owner</th>
+                    @endcan
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse ($courses as $course)
                     <tr>
-                        <th>Name</th>
-                        <th>Duration</th>
-                        <th>Fee</th>
-                        <th>Difficulty</th>
-                        <th>Status</th>
+                        <td><a href="{{ route('courses.show', $course) }}">{{ $course->name }}</a></td>
+                        <td>{{ $course->duration }} weeks</td>
+                        <td>${{ number_format($course->fee, 2) }}</td>
+                        <td>{{ $course->difficulty }}</td>
+                        <td>
+                            <span class="badge {{ $course->is_active ? 'badge-active' : 'badge-inactive' }}">
+                                {{ $course->is_active ? 'Active' : 'Inactive' }}
+                            </span>
+                        </td>
                         @can('access-admin')
-                            <th>Owner</th>
+                            <td>{{ $course->user?->name ?? 'N/A' }}</td>
                         @endcan
-                        <th>Actions</th>
+                        <td>
+                            <div class="actions">
+                                <a href="{{ route('courses.show', $course) }}" class="btn btn-secondary btn-sm">View</a>
+                                @can('manage-course', $course)
+                                    <a href="{{ route('courses.edit', $course) }}" class="btn btn-secondary btn-sm">Edit</a>
+                                    <button type="button" class="btn btn-danger btn-sm" data-id="{{ $course->id }}" onclick="openDeleteModal(this)">Delete</button>
+                                @endcan
+                            </div>
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach ($courses as $course)
-                        <tr>
-                            <td><a href="{{ route('courses.show', $course) }}">{{ $course->name }}</a></td>
-                            <td>{{ $course->duration }} weeks</td>
-                            <td>${{ number_format($course->fee, 2) }}</td>
-                            <td>{{ $course->difficulty }}</td>
-                            <td>
-                                <span class="badge {{ $course->is_active ? 'badge-active' : 'badge-inactive' }}">
-                                    {{ $course->is_active ? 'Active' : 'Inactive' }}
-                                </span>
-                            </td>
-                            @can('access-admin')
-                                <td>{{ $course->user?->name ?? 'N/A' }}</td>
-                            @endcan
-                            <td>
-                                <div class="actions">
-                                    <a href="{{ route('courses.show', $course) }}" class="btn btn-secondary btn-sm">View</a>
-                                    @can('manage-course', $course)
-                                        <a href="{{ route('courses.edit', $course) }}" class="btn btn-secondary btn-sm">Edit</a>
-                                        <form action="{{ route('courses.destroy', $course) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Delete this course?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                                        </form>
-                                    @endcan
-                                </div>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        @endif
+                @empty
+                    <tr>
+                        <td colspan="{{ auth()->user()->isAdmin() ? 7 : 6 }}">
+                            <div class="empty-state">
+                                <h3>No courses found</h3>
+                                <p>Add a course to get started.</p>
+                            </div>
+                        </td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
+
+    <x-modal id="course-modal" />
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/courses.js') }}"></script>
+@endpush

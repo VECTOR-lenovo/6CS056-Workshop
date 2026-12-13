@@ -6,14 +6,12 @@
     <div class="header-row">
         <h1>{{ $student->name }}</h1>
         <div class="actions">
-            @can('manage-student', $student)
-                <a href="{{ route('students.edit', $student) }}" class="btn btn-secondary">Edit</a>
-                <form action="{{ route('students.destroy', $student) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Delete this student?');">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-danger">Delete</button>
-                </form>
-            @endcan
+            <a href="{{ route('students.edit', $student) }}" class="btn btn-secondary">Edit</a>
+            <form action="{{ route('students.destroy', $student) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Delete this student?');">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-danger">Delete</button>
+            </form>
             <a href="{{ route('students.index') }}" class="btn btn-secondary">Back to Students</a>
         </div>
     </div>

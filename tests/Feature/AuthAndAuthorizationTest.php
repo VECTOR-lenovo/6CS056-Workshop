@@ -2,11 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\Course;
-use App\Models\Student;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AuthAndAuthorizationTest extends TestCase
@@ -34,6 +34,7 @@ class AuthAndAuthorizationTest extends TestCase
 
         $user = User::where('email', 'alice@example.com')->firstOrFail();
         $this->assertFalse($user->isAdmin());
+        $this->assertTrue(Hash::check('password123', $user->password));
     }
 
     public function test_user_can_login_with_remember_me_and_logout(): void
@@ -56,16 +57,19 @@ class AuthAndAuthorizationTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_user_only_sees_own_students_and_is_redirected_with_error_for_others(): void
+    public function test_admin_seeder_creates_admin_user(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $this->assertTrue($admin->isAdmin());
+        $this->assertTrue(Hash::check('Admin@123', $admin->password));
+    }
+
+    public function test_students_are_shared_by_all_authenticated_users(): void
     {
         $alice = User::factory()->create();
         $bob = User::factory()->create();
-
-        $aliceStudent = $alice->students()->create([
-            'name' => 'Alice Student',
-            'email' => 'alice.student@example.com',
-            'phone' => '1111111111',
-        ]);
 
         $bobStudent = $bob->students()->create([
             'name' => 'Bob Student',
@@ -76,29 +80,74 @@ class AuthAndAuthorizationTest extends TestCase
         $this->actingAs($alice)
             ->get(route('students.index'))
             ->assertOk()
-            ->assertSee('Alice Student')
-            ->assertDontSee('Bob Student');
+            ->assertSee('Bob Student');
 
         $this->actingAs($alice)
             ->get(route('students.show', $bobStudent))
-            ->assertRedirect(route('students.index'))
-            ->assertSessionHas('error');
+            ->assertOk()
+            ->assertSee('Bob Student');
 
         $this->actingAs($alice)
             ->get(route('students.edit', $bobStudent))
-            ->assertRedirect(route('students.index'))
-            ->assertSessionHas('error');
+            ->assertOk();
 
         $this->actingAs($alice)
             ->delete(route('students.destroy', $bobStudent))
-            ->assertRedirect(route('students.index'))
-            ->assertSessionHas('error');
+            ->assertRedirect(route('students.index'));
 
-        $this->assertDatabaseHas('students', ['id' => $bobStudent->id]);
-        $this->assertDatabaseHas('students', ['id' => $aliceStudent->id]);
+        $this->assertDatabaseMissing('students', ['id' => $bobStudent->id]);
     }
 
-    public function test_admin_can_view_and_manage_all_students_and_courses(): void
+    public function test_user_only_sees_own_courses_and_gets_403_for_others(): void
+    {
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+
+        $aliceCourse = $alice->courses()->create([
+            'name' => 'Alice Course',
+            'description' => 'Owned by Alice',
+            'duration' => 4,
+            'fee' => 100.00,
+            'difficulty' => 'Easy',
+            'is_active' => true,
+        ]);
+
+        $bobCourse = $bob->courses()->create([
+            'name' => 'Bob Course',
+            'description' => 'Owned by Bob',
+            'duration' => 6,
+            'fee' => 200.00,
+            'difficulty' => 'Hard',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($alice)
+            ->get(route('courses.index'))
+            ->assertOk()
+            ->assertSee('Alice Course')
+            ->assertDontSee('Bob Course');
+
+        $this->actingAs($alice)
+            ->get(route('courses.show', $bobCourse))
+            ->assertForbidden();
+
+        $this->actingAs($alice)
+            ->get(route('courses.edit', $bobCourse))
+            ->assertForbidden();
+
+        $this->actingAs($alice)
+            ->get(route('courses.delete', $bobCourse))
+            ->assertForbidden();
+
+        $this->actingAs($alice)
+            ->delete(route('courses.destroy', $bobCourse))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('courses', ['id' => $bobCourse->id]);
+        $this->assertDatabaseHas('courses', ['id' => $aliceCourse->id]);
+    }
+
+    public function test_admin_can_view_and_manage_all_courses_and_students(): void
     {
         $admin = User::factory()->create();
         $admin->role = 'admin';
@@ -132,16 +181,85 @@ class AuthAndAuthorizationTest extends TestCase
             ->assertSee('Laravel Auth');
 
         $this->actingAs($admin)
-            ->get(route('students.edit', $student))
-            ->assertOk();
-
-        $this->actingAs($admin)
             ->get(route('courses.edit', $course))
             ->assertOk();
 
         $this->actingAs($admin)
+            ->delete(route('courses.destroy', $course))
+            ->assertRedirect(route('courses.index'));
+
+        $this->assertDatabaseMissing('courses', ['id' => $course->id]);
+
+        $this->actingAs($admin)
             ->delete(route('students.destroy', $student))
             ->assertRedirect(route('students.index'));
+
+        $this->assertDatabaseMissing('students', ['id' => $student->id]);
+    }
+
+    public function test_ajax_delete_modal_and_search_work_for_courses_and_students(): void
+    {
+        $user = User::factory()->create();
+
+        $courseA = $user->courses()->create([
+            'name' => 'Laravel RIA',
+            'duration' => 4,
+            'fee' => 120.00,
+            'difficulty' => 'Medium',
+            'is_active' => true,
+        ]);
+
+        $courseB = $user->courses()->create([
+            'name' => 'Database Systems',
+            'duration' => 8,
+            'fee' => 250.00,
+            'difficulty' => 'Hard',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('courses.delete', $courseA))
+            ->assertOk()
+            ->assertSee('Laravel RIA');
+
+        $this->actingAs($user)
+            ->getJson(route('courses.index', ['search' => 'Laravel']), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()
+            ->assertJsonFragment(['name' => 'Laravel RIA'])
+            ->assertJsonMissing(['name' => 'Database Systems']);
+
+        $this->actingAs($user)
+            ->delete(route('courses.destroy', $courseA), [], [
+                'X-Requested-With' => 'XMLHttpRequest',
+                'Accept' => 'application/json',
+            ])
+            ->assertNoContent();
+
+        $this->assertDatabaseMissing('courses', ['id' => $courseA->id]);
+        $this->assertDatabaseHas('courses', ['id' => $courseB->id]);
+
+        $student = $user->students()->create([
+            'name' => 'Jane Doe',
+            'email' => 'jane@example.com',
+            'phone' => '5555555555',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('students.delete', $student))
+            ->assertOk()
+            ->assertSee('Jane Doe');
+
+        $this->actingAs($user)
+            ->getJson(route('students.index', ['search' => 'Jane']), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()
+            ->assertJsonFragment(['name' => 'Jane Doe']);
+
+        $this->actingAs($user)
+            ->delete(route('students.destroy', $student), [], [
+                'X-Requested-With' => 'XMLHttpRequest',
+                'Accept' => 'application/json',
+            ])
+            ->assertNoContent();
 
         $this->assertDatabaseMissing('students', ['id' => $student->id]);
     }

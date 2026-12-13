@@ -5,18 +5,32 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Course\StoreCourseRequest;
 use App\Http\Requests\Course\UpdateCourseRequest;
 use App\Models\Course;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class CourseController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
-        $courses = Gate::allows('access-admin')
-            ? Course::with('user')->latest()->get()
-            : $request->user()->courses()->latest()->get();
+        $user = $request->user();
+
+        $query = $user->isAdmin()
+            ? Course::with('user')
+            : $user->courses();
+
+        if ($request->filled('search')) {
+            $query->where('name', 'like', '%' . $request->search . '%');
+        }
+
+        $courses = $query->latest()->get();
+
+        if ($request->ajax()) {
+            return response()->json($courses, 200);
+        }
 
         return view('course.list', compact('courses'));
     }
@@ -35,35 +49,23 @@ class CourseController extends Controller
             ->with('success', 'Course created successfully.');
     }
 
-    public function show(Course $course): View|RedirectResponse
+    public function show(Course $course): View
     {
-        if (Gate::denies('manage-course', $course)) {
-            return redirect()
-                ->route('courses.index')
-                ->with('error', 'You are not authorized to view this course.');
-        }
+        Gate::authorize('manage-course', $course);
 
         return view('course.detail', compact('course'));
     }
 
-    public function edit(Course $course): View|RedirectResponse
+    public function edit(Course $course): View
     {
-        if (Gate::denies('manage-course', $course)) {
-            return redirect()
-                ->route('courses.index')
-                ->with('error', 'You are not authorized to edit this course.');
-        }
+        Gate::authorize('manage-course', $course);
 
         return view('course.edit', compact('course'));
     }
 
     public function update(UpdateCourseRequest $request, Course $course): RedirectResponse
     {
-        if (Gate::denies('manage-course', $course)) {
-            return redirect()
-                ->route('courses.index')
-                ->with('error', 'You are not authorized to update this course.');
-        }
+        Gate::authorize('manage-course', $course);
 
         $course->update($request->validated());
 
@@ -72,15 +74,22 @@ class CourseController extends Controller
             ->with('success', 'Course updated successfully.');
     }
 
-    public function destroy(Course $course): RedirectResponse
+    public function delete(Course $course): View
     {
-        if (Gate::denies('manage-course', $course)) {
-            return redirect()
-                ->route('courses.index')
-                ->with('error', 'You are not authorized to delete this course.');
-        }
+        Gate::authorize('manage-course', $course);
+
+        return view('course.partials.delete-confirmation', compact('course'));
+    }
+
+    public function destroy(Request $request, Course $course): Response|RedirectResponse
+    {
+        Gate::authorize('manage-course', $course);
 
         $course->delete();
+
+        if ($request->ajax()) {
+            return response()->noContent();
+        }
 
         return redirect()
             ->route('courses.index')

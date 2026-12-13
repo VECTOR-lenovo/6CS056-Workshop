@@ -5,18 +5,31 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Student\StoreStudentRequest;
 use App\Http\Requests\Student\UpdateStudentRequest;
 use App\Models\Student;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class StudentController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
-        $students = Gate::allows('access-admin')
-            ? Student::with('user')->latest()->get()
-            : $request->user()->students()->latest()->get();
+        $query = Student::query();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                    ->orWhere('email', 'like', '%' . $search . '%');
+            });
+        }
+
+        $students = $query->latest()->get();
+
+        if ($request->ajax()) {
+            return response()->json($students, 200);
+        }
 
         return view('student.list', compact('students'));
     }
@@ -35,36 +48,18 @@ class StudentController extends Controller
             ->with('success', 'Student created successfully.');
     }
 
-    public function show(Student $student): View|RedirectResponse
+    public function show(Student $student): View
     {
-        if (Gate::denies('manage-student', $student)) {
-            return redirect()
-                ->route('students.index')
-                ->with('error', 'You are not authorized to view this student.');
-        }
-
         return view('student.detail', compact('student'));
     }
 
-    public function edit(Student $student): View|RedirectResponse
+    public function edit(Student $student): View
     {
-        if (Gate::denies('manage-student', $student)) {
-            return redirect()
-                ->route('students.index')
-                ->with('error', 'You are not authorized to edit this student.');
-        }
-
         return view('student.edit', compact('student'));
     }
 
     public function update(UpdateStudentRequest $request, Student $student): RedirectResponse
     {
-        if (Gate::denies('manage-student', $student)) {
-            return redirect()
-                ->route('students.index')
-                ->with('error', 'You are not authorized to update this student.');
-        }
-
         $student->update($request->validated());
 
         return redirect()
@@ -72,15 +67,18 @@ class StudentController extends Controller
             ->with('success', 'Student updated successfully.');
     }
 
-    public function destroy(Student $student): RedirectResponse
+    public function delete(Student $student): View
     {
-        if (Gate::denies('manage-student', $student)) {
-            return redirect()
-                ->route('students.index')
-                ->with('error', 'You are not authorized to delete this student.');
-        }
+        return view('student.partials.delete-confirmation', compact('student'));
+    }
 
+    public function destroy(Request $request, Student $student): Response|RedirectResponse
+    {
         $student->delete();
+
+        if ($request->ajax()) {
+            return response()->noContent();
+        }
 
         return redirect()
             ->route('students.index')
