@@ -1,11 +1,10 @@
-console.log("courses.js loaded");
-
 const modal = document.getElementById("course-modal");
 const modalTitle = modal ? modal.querySelector(".modal-header h2") : null;
 const modalBody = modal ? modal.querySelector(".modal-body") : null;
 const table = document.getElementById("courses-table");
 const isAdmin = table ? table.dataset.isAdmin === "1" : false;
-const searchInput = document.getElementById("search");
+const searchInput = document.querySelector("#course-search");
+const courseResults = document.querySelector("#course-results");
 
 async function openDeleteModal(button) {
     if (!modal || !modalTitle || !modalBody) return;
@@ -69,13 +68,12 @@ async function confirmDelete(button) {
         }
 
         document
-            .querySelector(`tbody button[data-id="${id}"]`)
+            .querySelector(`#course-results button[data-id="${id}"]`)
             ?.closest("tr")
             ?.remove();
 
-        const tbody = table?.querySelector("tbody");
-        if (tbody && tbody.querySelectorAll("tr").length === 0) {
-            renderTable([]);
+        if (courseResults && courseResults.querySelectorAll("tr").length === 0) {
+            renderCourses([]);
         }
 
         if (modal) {
@@ -91,61 +89,74 @@ async function confirmDelete(button) {
     }
 }
 
-let controller = null;
-let timeoutId;
+let courseController = null;
+let searchTimeout;
 
 if (searchInput) {
-    searchInput.addEventListener("input", () => {
-        clearTimeout(timeoutId);
-        timeoutId = setTimeout(searchCoursesRequest, 300);
+    searchInput.addEventListener("input", function () {
+        clearTimeout(searchTimeout);
+        const term = this.value;
+        searchTimeout = setTimeout(() => {
+            searchCourses(term);
+        }, 300);
     });
 }
 
-async function searchCoursesRequest() {
-    if (controller) {
-        controller.abort();
+async function searchCourses(search) {
+    if (courseController) {
+        courseController.abort();
     }
-    controller = new AbortController();
+    courseController = new AbortController();
 
-    const searchTerm = searchInput.value;
-    const params = new URLSearchParams({ search: searchTerm });
-
-    const options = {
-        headers: {
-            Accept: "application/json",
-            "X-Requested-With": "XMLHttpRequest",
-        },
-        signal: controller.signal,
-    };
+    const params = new URLSearchParams({ search });
 
     try {
-        const response = await fetch(`/courses?${params}`, options);
+        const response = await fetch(`/courses/search?${params.toString()}`, {
+            headers: {
+                Accept: "application/json",
+                "X-Requested-With": "XMLHttpRequest",
+            },
+            signal: courseController.signal,
+        });
+
         if (!response.ok) {
             throw new Error(`Server responded with: ${response.status}`);
         }
+
         const courses = await response.json();
-        renderTable(courses);
+        renderCourses(courses);
     } catch (error) {
-        if (error.name !== "AbortError") {
-            console.error("Search error:", error);
+        if (error.name === "AbortError") {
+            return;
+        }
+        console.error("Course search failed:", error);
+        if (courseResults) {
+            const colSpan = isAdmin ? 7 : 6;
+            courseResults.innerHTML = `
+                <tr>
+                    <td colspan="${colSpan}">
+                        <div class="empty-state">
+                            <h3>Unable to load courses.</h3>
+                            <p>Please try again.</p>
+                        </div>
+                    </td>
+                </tr>
+            `;
         }
     }
 }
 
-function renderTable(courses) {
-    const tbody = table?.querySelector("tbody");
-    if (!tbody) return;
-
-    tbody.innerHTML = "";
+function renderCourses(courses) {
+    if (!courseResults) return;
 
     const colSpan = isAdmin ? 7 : 6;
 
     if (courses.length === 0) {
-        tbody.innerHTML = `
+        courseResults.innerHTML = `
             <tr>
                 <td colspan="${colSpan}">
                     <div class="empty-state">
-                        <h3>No courses found</h3>
+                        <h3>No courses found.</h3>
                         <p>Try a different search term.</p>
                     </div>
                 </td>
@@ -154,16 +165,19 @@ function renderTable(courses) {
         return;
     }
 
-    courses.forEach((course) => {
-        const fee = Number(course.fee ?? 0).toFixed(2);
-        const statusClass = course.is_active ? "badge-active" : "badge-inactive";
-        const statusLabel = course.is_active ? "Active" : "Inactive";
-        const ownerCell = isAdmin
-            ? `<td>${escapeHtml(course.user?.name ?? "N/A")}</td>`
-            : "";
+    courseResults.innerHTML = courses.map(buildTableRow).join("");
+}
 
-        const row = document.createElement("tr");
-        row.innerHTML = `
+function buildTableRow(course) {
+    const fee = Number(course.fee ?? 0).toFixed(2);
+    const statusClass = course.is_active ? "badge-active" : "badge-inactive";
+    const statusLabel = course.is_active ? "Active" : "Inactive";
+    const ownerCell = isAdmin
+        ? `<td>${escapeHtml(course.user?.name ?? "N/A")}</td>`
+        : "";
+
+    return `
+        <tr>
             <td><a href="/courses/${course.id}">${escapeHtml(course.name)}</a></td>
             <td>${escapeHtml(String(course.duration))} weeks</td>
             <td>$${escapeHtml(fee)}</td>
@@ -177,9 +191,8 @@ function renderTable(courses) {
                     <button type="button" class="btn btn-danger btn-sm" data-id="${course.id}" onclick="openDeleteModal(this)">Delete</button>
                 </div>
             </td>
-        `;
-        tbody.appendChild(row);
-    });
+        </tr>
+    `;
 }
 
 function escapeHtml(value) {

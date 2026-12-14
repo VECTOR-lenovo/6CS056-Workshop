@@ -14,25 +14,34 @@ use Illuminate\View\View;
 
 class CourseController extends Controller
 {
-    public function index(Request $request): View|JsonResponse
+    public function index(Request $request): View
     {
+        $user = $request->user();
+
+        $courses = ($user->isAdmin()
+            ? Course::with('user')
+            : $user->courses()
+        )->latest()->get();
+
+        return view('course.list', compact('courses'));
+    }
+
+    public function search(Request $request): JsonResponse
+    {
+        $search = $request->query('search', '');
         $user = $request->user();
 
         $query = $user->isAdmin()
             ? Course::with('user')
             : $user->courses();
 
-        if ($request->filled('search')) {
-            $query->where('name', 'like', '%' . $request->search . '%');
+        if ($search !== '') {
+            $query->where('name', 'like', '%' . $search . '%');
         }
 
         $courses = $query->latest()->get();
 
-        if ($request->ajax()) {
-            return response()->json($courses, 200);
-        }
-
-        return view('course.list', compact('courses'));
+        return response()->json($courses);
     }
 
     public function create(): View

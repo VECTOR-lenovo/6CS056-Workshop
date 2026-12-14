@@ -9,43 +9,36 @@
     </div>
 
     <div class="card">
-        <x-searchbar id="search" placeholder="Search students..." />
+        <div class="form-group search-bar">
+            <label for="student-search">Search Students</label>
+            <input
+                type="search"
+                id="student-search"
+                placeholder="Search students..."
+                autocomplete="off"
+            >
+        </div>
 
         <table id="students-table">
             <thead>
                 <tr>
+                    <th>ID</th>
                     <th>Name</th>
                     <th>Email</th>
                     <th>Phone</th>
                     <th>Actions</th>
                 </tr>
             </thead>
-            <tbody>
-                @forelse ($students as $student)
-                    <tr>
-                        <td><a href="{{ route('students.show', $student) }}">{{ $student->name }}</a></td>
-                        <td>{{ $student->email }}</td>
-                        <td>{{ $student->phone }}</td>
-                        <td>
-                            <div class="actions">
-                                <a href="{{ route('students.show', $student) }}" class="btn btn-secondary btn-sm">View</a>
-                                <a href="{{ route('students.edit', $student) }}" class="btn btn-secondary btn-sm">Edit</a>
-                                <button type="button" class="btn btn-danger btn-sm" data-id="{{ $student->id }}" onclick="openDeleteModal(this)">Delete</button>
-                            </div>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="4">
-                            <div class="empty-state">
-                                <h3>No students found</h3>
-                                <p>Add a student to get started.</p>
-                            </div>
-                        </td>
-                    </tr>
-                @endforelse
+            <tbody id="student-table-body">
+                {{-- Students will be loaded using Fetch API --}}
             </tbody>
         </table>
+
+        <div id="student-pagination" style="display: flex; align-items: center; justify-content: space-between; margin-top: 1rem;">
+            <button type="button" id="student-previous" class="btn btn-secondary btn-sm" disabled>Previous</button>
+            <span id="student-page" style="font-size: 0.9rem; color: #334155;">Page 1</span>
+            <button type="button" id="student-next" class="btn btn-secondary btn-sm" disabled>Next</button>
+        </div>
     </div>
 
     <x-modal id="student-modal" />

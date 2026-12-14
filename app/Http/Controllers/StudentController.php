@@ -13,25 +13,40 @@ use Illuminate\View\View;
 
 class StudentController extends Controller
 {
-    public function index(Request $request): View|JsonResponse
+    public function index(): View
     {
+        return view('student.list');
+    }
+
+    public function data(Request $request): JsonResponse
+    {
+        $search = $request->query('search', '');
+        $requestedPage = max(1, (int) $request->query('page', 1));
+        $perPage = 10;
+
         $query = Student::query();
 
-        if ($request->filled('search')) {
-            $search = $request->search;
+        if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', '%' . $search . '%')
                     ->orWhere('email', 'like', '%' . $search . '%');
             });
         }
 
-        $students = $query->latest()->get();
+        $total = (clone $query)->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $currentPage = min($requestedPage, $lastPage);
 
-        if ($request->ajax()) {
-            return response()->json($students, 200);
-        }
+        $students = $query->latest()
+            ->skip(($currentPage - 1) * $perPage)
+            ->take($perPage)
+            ->get();
 
-        return view('student.list', compact('students'));
+        return response()->json([
+            'students' => $students,
+            'current_page' => $currentPage,
+            'last_page' => $lastPage,
+        ]);
     }
 
     public function create(): View

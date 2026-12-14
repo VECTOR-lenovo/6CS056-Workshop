@@ -5,11 +5,19 @@
 @section('content')
     <div class="header-row">
         <h1>Courses</h1>
-        <a href="{{ route('courses.create') }}" class="btn btn-primary">Add Course</a>
+        <a href="{{ route('courses.create') }}" class="btn btn-primary">Create Course</a>
     </div>
 
     <div class="card">
-        <x-searchbar id="search" placeholder="Search courses..." />
+        <div class="form-group search-bar">
+            <label for="course-search">Search Courses</label>
+            <input
+                type="search"
+                id="course-search"
+                placeholder="Search by course name..."
+                autocomplete="off"
+            >
+        </div>
 
         <table id="courses-table" data-is-admin="{{ auth()->user()->isAdmin() ? '1' : '0' }}">
             <thead>
@@ -25,7 +33,7 @@
                     <th>Actions</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="course-results">
                 @forelse ($courses as $course)
                     <tr>
                         <td><a href="{{ route('courses.show', $course) }}">{{ $course->name }}</a></td>
@@ -54,8 +62,7 @@
                     <tr>
                         <td colspan="{{ auth()->user()->isAdmin() ? 7 : 6 }}">
                             <div class="empty-state">
-                                <h3>No courses found</h3>
-                                <p>Add a course to get started.</p>
+                                <h3>No courses found.</h3>
                             </div>
                         </td>
                     </tr>

@@ -1,10 +1,155 @@
-console.log("students.js loaded");
+let currentStudentPage = 1;
+let lastStudentPage = 1;
+let studentController = null;
+let studentSearchTimeout;
 
 const modal = document.getElementById("student-modal");
 const modalTitle = modal ? modal.querySelector(".modal-header h2") : null;
 const modalBody = modal ? modal.querySelector(".modal-body") : null;
-const table = document.getElementById("students-table");
-const searchInput = document.getElementById("search");
+const studentTableBody = document.querySelector("#student-table-body");
+const studentSearchInput = document.querySelector("#student-search");
+
+async function loadStudents(page = 1) {
+    if (studentController) {
+        studentController.abort();
+    }
+    studentController = new AbortController();
+
+    const search = studentSearchInput ? studentSearchInput.value : "";
+    const params = new URLSearchParams({
+        page: String(page),
+    });
+
+    if (search !== "") {
+        params.set("search", search);
+    }
+
+    try {
+        const response = await fetch(`/students/data?${params.toString()}`, {
+            headers: {
+                Accept: "application/json",
+                "X-Requested-With": "XMLHttpRequest",
+            },
+            signal: studentController.signal,
+        });
+
+        if (!response.ok) {
+            throw new Error(`Server responded with ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        if (studentTableBody) {
+            studentTableBody.innerHTML = renderStudents(data);
+        }
+
+        currentStudentPage = data.current_page ?? 1;
+        lastStudentPage = data.last_page ?? 1;
+        updateStudentPagination(currentStudentPage, lastStudentPage);
+    } catch (error) {
+        if (error.name === "AbortError") {
+            return;
+        }
+        console.error("Failed to load students:", error);
+        if (studentTableBody) {
+            studentTableBody.innerHTML = `
+                <tr>
+                    <td colspan="5">
+                        <div class="empty-state">
+                            <h3>Unable to load students.</h3>
+                            <p>Please try again.</p>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+    }
+}
+
+function renderStudents(data) {
+    let studentTableRows = "";
+
+    if (!data.students || data.students.length === 0) {
+        studentTableRows = `
+            <tr>
+                <td colspan="5">
+                    <div class="empty-state">
+                        <h3>No students found.</h3>
+                        <p>Try a different search term or add a student.</p>
+                    </div>
+                </td>
+            </tr>
+        `;
+        return studentTableRows;
+    }
+
+    data.students.forEach((student) => {
+        studentTableRows += `
+            <tr>
+                <td>${escapeHtml(String(student.id))}</td>
+                <td><a href="/students/${student.id}">${escapeHtml(student.name)}</a></td>
+                <td>${escapeHtml(student.email)}</td>
+                <td>${escapeHtml(student.phone)}</td>
+                <td>
+                    <div class="actions">
+                        <a href="/students/${student.id}" class="btn btn-secondary btn-sm">View</a>
+                        <a href="/students/${student.id}/edit" class="btn btn-secondary btn-sm">Edit</a>
+                        <button type="button" class="btn btn-danger btn-sm" data-id="${student.id}" onclick="openDeleteModal(this)">Delete</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    });
+
+    return studentTableRows;
+}
+
+function updateStudentPagination(currentPage, lastPage) {
+    const previousButton = document.querySelector("#student-previous");
+    const nextButton = document.querySelector("#student-next");
+    const pageLabel = document.querySelector("#student-page");
+
+    if (previousButton) {
+        previousButton.disabled = currentPage <= 1;
+    }
+    if (nextButton) {
+        nextButton.disabled = currentPage >= lastPage;
+    }
+    if (pageLabel) {
+        pageLabel.textContent = `Page ${currentPage} of ${lastPage}`;
+    }
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+    loadStudents(1);
+});
+
+const nextButton = document.querySelector("#student-next");
+if (nextButton) {
+    nextButton.addEventListener("click", function () {
+        if (currentStudentPage < lastStudentPage) {
+            loadStudents(currentStudentPage + 1);
+        }
+    });
+}
+
+const previousButton = document.querySelector("#student-previous");
+if (previousButton) {
+    previousButton.addEventListener("click", function () {
+        if (currentStudentPage > 1) {
+            loadStudents(currentStudentPage - 1);
+        }
+    });
+}
+
+if (studentSearchInput) {
+    studentSearchInput.addEventListener("input", function () {
+        clearTimeout(studentSearchTimeout);
+        studentSearchTimeout = setTimeout(() => {
+            loadStudents(1);
+        }, 300);
+    });
+}
 
 async function openDeleteModal(button) {
     if (!modal || !modalTitle || !modalBody) return;
@@ -67,20 +212,12 @@ async function confirmDelete(button) {
             throw new Error(`Request failed with status ${response.status}`);
         }
 
-        document
-            .querySelector(`tbody button[data-id="${id}"]`)
-            ?.closest("tr")
-            ?.remove();
-
-        const tbody = table?.querySelector("tbody");
-        if (tbody && tbody.querySelectorAll("tr").length === 0) {
-            renderTable([]);
-        }
-
         if (modal) {
             modal.classList.remove("open");
             modal.setAttribute("aria-hidden", "true");
         }
+
+        await loadStudents(currentStudentPage);
     } catch (error) {
         console.error(error);
         alert("Could not delete the student. Please try again.");
@@ -88,85 +225,6 @@ async function confirmDelete(button) {
         button.disabled = false;
         button.textContent = "Yes, Delete";
     }
-}
-
-let controller = null;
-let timeoutId;
-
-if (searchInput) {
-    searchInput.addEventListener("input", () => {
-        clearTimeout(timeoutId);
-        timeoutId = setTimeout(searchStudentsRequest, 300);
-    });
-}
-
-async function searchStudentsRequest() {
-    if (controller) {
-        controller.abort();
-    }
-    controller = new AbortController();
-
-    const searchTerm = searchInput.value;
-    const params = new URLSearchParams({ search: searchTerm });
-
-    const options = {
-        headers: {
-            Accept: "application/json",
-            "X-Requested-With": "XMLHttpRequest",
-        },
-        signal: controller.signal,
-    };
-
-    try {
-        const response = await fetch(`/students?${params}`, options);
-        if (!response.ok) {
-            throw new Error(`Server responded with: ${response.status}`);
-        }
-        const students = await response.json();
-        renderTable(students);
-    } catch (error) {
-        if (error.name !== "AbortError") {
-            console.error("Search error:", error);
-        }
-    }
-}
-
-function renderTable(students) {
-    const tbody = table?.querySelector("tbody");
-    if (!tbody) return;
-
-    tbody.innerHTML = "";
-
-    if (students.length === 0) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="4">
-                    <div class="empty-state">
-                        <h3>No students found</h3>
-                        <p>Try a different search term.</p>
-                    </div>
-                </td>
-            </tr>
-        `;
-        return;
-    }
-
-    students.forEach((student) => {
-        const row = document.createElement("tr");
-        row.innerHTML = `
-            <td><a href="/students/${student.id}">${escapeHtml(student.name)}</a></td>
-            <td>${escapeHtml(student.email)}</td>
-            <td>${escapeHtml(student.phone)}</td>
-            <td>
-                <div class="actions">
-                    <a href="/students/${student.id}" class="btn btn-secondary btn-sm">View</a>
-                    <a href="/students/${student.id}/edit" class="btn btn-secondary btn-sm">Edit</a>
-                    <button type="button" class="btn btn-danger btn-sm" data-id="${student.id}" onclick="openDeleteModal(this)">Delete</button>
-                </div>
-            </td>
-        `;
-        tbody.appendChild(row);
-    });
 }
 
 function escapeHtml(value) {
