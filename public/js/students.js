@@ -54,11 +54,9 @@ async function loadStudents(page = 1) {
         if (studentTableBody) {
             studentTableBody.innerHTML = `
                 <tr>
-                    <td colspan="5">
-                        <div class="empty-state">
-                            <h3>Unable to load students.</h3>
-                            <p>Please try again.</p>
-                        </div>
+                    <td colspan="5" class="px-4 py-8 text-center text-gray-500">
+                        <h3 class="text-base font-semibold text-gray-700">Unable to load students.</h3>
+                        <p class="mt-1 text-sm text-gray-500">Please try again.</p>
                     </td>
                 </tr>
             `;
@@ -72,11 +70,9 @@ function renderStudents(data) {
     if (!data.students || data.students.length === 0) {
         studentTableRows = `
             <tr>
-                <td colspan="5">
-                    <div class="empty-state">
-                        <h3>No students found.</h3>
-                        <p>Try a different search term or add a student.</p>
-                    </div>
+                <td colspan="5" class="px-4 py-8 text-center text-gray-500">
+                    <h3 class="text-base font-semibold text-gray-700">No students found.</h3>
+                    <p class="mt-1 text-sm text-gray-500">Try a different search term or add a student.</p>
                 </td>
             </tr>
         `;
@@ -85,16 +81,16 @@ function renderStudents(data) {
 
     data.students.forEach((student) => {
         studentTableRows += `
-            <tr>
-                <td>${escapeHtml(String(student.id))}</td>
-                <td><a href="/students/${student.id}">${escapeHtml(student.name)}</a></td>
-                <td>${escapeHtml(student.email)}</td>
-                <td>${escapeHtml(student.phone)}</td>
-                <td>
-                    <div class="actions">
-                        <a href="/students/${student.id}" class="btn btn-secondary btn-sm">View</a>
-                        <a href="/students/${student.id}/edit" class="btn btn-secondary btn-sm">Edit</a>
-                        <button type="button" class="btn btn-danger btn-sm" data-id="${student.id}" onclick="openDeleteModal(this)">Delete</button>
+            <tr class="hover:bg-gray-50 transition">
+                <td class="px-4 py-3 whitespace-nowrap text-gray-700">${escapeHtml(String(student.id))}</td>
+                <td class="px-4 py-3 font-medium"><a href="/students/${student.id}" class="text-blue-600 hover:underline">${escapeHtml(student.name)}</a></td>
+                <td class="px-4 py-3 text-gray-700">${escapeHtml(student.email)}</td>
+                <td class="px-4 py-3 whitespace-nowrap text-gray-700">${escapeHtml(student.phone)}</td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                    <div class="flex items-center gap-2">
+                        <a href="/students/${student.id}" class="inline-flex items-center px-2.5 py-1 bg-gray-100 text-gray-700 text-xs font-medium rounded border border-gray-300 hover:bg-gray-200 transition">View</a>
+                        <a href="/students/${student.id}/edit" class="inline-flex items-center px-2.5 py-1 bg-gray-100 text-gray-700 text-xs font-medium rounded border border-gray-300 hover:bg-gray-200 transition">Edit</a>
+                        <button type="button" class="inline-flex items-center px-2.5 py-1 bg-red-600 text-white text-xs font-medium rounded hover:bg-red-700 transition cursor-pointer" data-id="${student.id}" onclick="openDeleteModal(this)">Delete</button>
                     </div>
                 </td>
             </tr>

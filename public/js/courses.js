@@ -134,11 +134,9 @@ async function searchCourses(search) {
             const colSpan = isAdmin ? 7 : 6;
             courseResults.innerHTML = `
                 <tr>
-                    <td colspan="${colSpan}">
-                        <div class="empty-state">
-                            <h3>Unable to load courses.</h3>
-                            <p>Please try again.</p>
-                        </div>
+                    <td colspan="${colSpan}" class="px-4 py-8 text-center text-gray-500">
+                        <h3 class="text-base font-semibold text-gray-700">Unable to load courses.</h3>
+                        <p class="mt-1 text-sm text-gray-500">Please try again.</p>
                     </td>
                 </tr>
             `;
@@ -154,11 +152,9 @@ function renderCourses(courses) {
     if (courses.length === 0) {
         courseResults.innerHTML = `
             <tr>
-                <td colspan="${colSpan}">
-                    <div class="empty-state">
-                        <h3>No courses found.</h3>
-                        <p>Try a different search term.</p>
-                    </div>
+                <td colspan="${colSpan}" class="px-4 py-8 text-center text-gray-500">
+                    <h3 class="text-base font-semibold text-gray-700">No courses found.</h3>
+                    <p class="mt-1 text-sm text-gray-500">Try a different search term.</p>
                 </td>
             </tr>
         `;
@@ -170,25 +166,27 @@ function renderCourses(courses) {
 
 function buildTableRow(course) {
     const fee = Number(course.fee ?? 0).toFixed(2);
-    const statusClass = course.is_active ? "badge-active" : "badge-inactive";
+    const statusClass = course.is_active
+        ? "bg-green-100 text-green-800"
+        : "bg-gray-100 text-gray-700";
     const statusLabel = course.is_active ? "Active" : "Inactive";
     const ownerCell = isAdmin
-        ? `<td>${escapeHtml(course.user?.name ?? "N/A")}</td>`
+        ? `<td class="px-4 py-3 whitespace-nowrap text-gray-700">${escapeHtml(course.user?.name ?? "N/A")}</td>`
         : "";
 
     return `
-        <tr>
-            <td><a href="/courses/${course.id}">${escapeHtml(course.name)}</a></td>
-            <td>${escapeHtml(String(course.duration))} weeks</td>
-            <td>$${escapeHtml(fee)}</td>
-            <td>${escapeHtml(course.difficulty)}</td>
-            <td><span class="badge ${statusClass}">${statusLabel}</span></td>
+        <tr class="hover:bg-gray-50 transition">
+            <td class="px-4 py-3 font-medium"><a href="/courses/${course.id}" class="text-blue-600 hover:underline">${escapeHtml(course.name)}</a></td>
+            <td class="px-4 py-3 whitespace-nowrap text-gray-700">${escapeHtml(String(course.duration))} weeks</td>
+            <td class="px-4 py-3 whitespace-nowrap text-gray-700">$${escapeHtml(fee)}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-gray-700">${escapeHtml(course.difficulty)}</td>
+            <td class="px-4 py-3 whitespace-nowrap"><span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusClass}">${statusLabel}</span></td>
             ${ownerCell}
-            <td>
-                <div class="actions">
-                    <a href="/courses/${course.id}" class="btn btn-secondary btn-sm">View</a>
-                    <a href="/courses/${course.id}/edit" class="btn btn-secondary btn-sm">Edit</a>
-                    <button type="button" class="btn btn-danger btn-sm" data-id="${course.id}" onclick="openDeleteModal(this)">Delete</button>
+            <td class="px-4 py-3 whitespace-nowrap">
+                <div class="flex items-center gap-2">
+                    <a href="/courses/${course.id}" class="inline-flex items-center px-2.5 py-1 bg-gray-100 text-gray-700 text-xs font-medium rounded border border-gray-300 hover:bg-gray-200 transition">View</a>
+                    <a href="/courses/${course.id}/edit" class="inline-flex items-center px-2.5 py-1 bg-gray-100 text-gray-700 text-xs font-medium rounded border border-gray-300 hover:bg-gray-200 transition">Edit</a>
+                    <button type="button" class="inline-flex items-center px-2.5 py-1 bg-red-600 text-white text-xs font-medium rounded hover:bg-red-700 transition cursor-pointer" data-id="${course.id}" onclick="openDeleteModal(this)">Delete</button>
                 </div>
             </td>
         </tr>
